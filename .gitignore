@@ -1,8 +1,8 @@
-# Données d'audit : ne jamais publier
-domaines.txt
+# Audit data: never publish
+domains.txt
 *.txt
 !requirements.txt
-resultats_dmarc.csv
+dmarc_results.csv
 *.csv
 
 # Python
@@ -12,7 +12,7 @@ __pycache__/
 venv/
 env/
 
-# Éditeurs / OS
+# Editors / OS
 .vscode/
 .idea/
 .DS_Store
