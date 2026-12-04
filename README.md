@@ -78,9 +78,9 @@ python3 audit_dmarc.py domains.txt
 3. Sample output (example domains, made-up results):
 
 ```
-[  1/3] example.com                         p=none
-[  2/3] example.org                         no DMARC
-[  3/3] example.net                         p=reject
+[  1/3] example.com                         p=none         SPF: 9/10 ok
+[  2/3] example.org                         no DMARC       SPF: 12/10 permerror (>10)
+[  3/3] example.net                         p=reject       SPF: 3/10 ok
 
 ===== Summary =====
 no DMARC          1  (33 %)
@@ -91,10 +91,17 @@ p=reject          1  (33 %)
 DMARC without reports (no rua): 0
 DMARC partially enforced (pct < 100): 0
 
+===== SPF =====
+ok (<= 10 lookups)        2
+  near limit (8-10)       1
+permerror (> 10)          1
+no SPF                    0
+DNS error                 0
+
 Details: dmarc_results.csv
 ```
 
-The `dmarc_results.csv` file contains the details for each domain: category, values of `p`, `sp`, `pct` and `rua`, and the full record.
+The `dmarc_results.csv` file contains the details for each domain: DMARC category, values of `p`, `sp`, `pct` and `rua`, the full DMARC record, and the SPF lookup count and status (`spf_lookups`, `spf_status`).
 
 ## Your domain has no DMARC record?
 

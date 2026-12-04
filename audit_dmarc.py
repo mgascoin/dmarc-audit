@@ -195,14 +195,17 @@ def main():
     print(f"\nDMARC without reports (no rua): {no_rua}")
     print(f"DMARC partially enforced (pct < 100): {partial_pct}")
     spf_ok = sum(1 for r in results if r["spf_status"] == "ok")
+    # Still valid, but one new include away from the limit of 10.
+    spf_near_limit = sum(1 for r in results if r["spf_status"] == "ok" and r["spf_lookups"] >= 8)
     spf_permerror = sum(1 for r in results if r["spf_status"] == "permerror (>10)")
     no_spf = sum(1 for r in results if r["spf_status"] == "no SPF")
     spf_errors = sum(1 for r in results if r["spf_status"].startswith("DNS error"))
     print("\n===== SPF =====")
     print(f"ok (<= 10 lookups)     {spf_ok:>4}")
+    print(f"  near limit (8-10)    {spf_near_limit:>4}")
     print(f"permerror (> 10)       {spf_permerror:>4}")
     print(f"no SPF                 {no_spf:>4}")
-    print(f"DNS error              {spf_errors:>4}")    
+    print(f"DNS error              {spf_errors:>4}")
     print(f"\nDetails: {OUTPUT_FILE}")
 
 
