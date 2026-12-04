@@ -108,11 +108,22 @@ def get_spf_record(domain: str, resolver: dns.resolver.Resolver) -> Optional[str
     return spf[0] if spf else None
 
 def dns_lookup_terms(spf: str) -> List[str]:
-    """Return the terms of an SPF record that trigger a DNS lookup."""
+    """Return the terms of an SPF record that trigger a DNS lookup.
+
+    RFC 7208 section 5.1: terms after "all" are never evaluated, and
+    "redirect" is ignored whenever the record contains "all".
+    """
+    terms = spf.split()[1:]  # skip "v=spf1"
+    # Must be known before the loop: "redirect" may come before "all".
+    has_all = any(t.lstrip("+-~?").lower() == "all" for t in terms)
     lookup_terms = []
-    for term in spf.split()[1:]:  # skip "v=spf1"
+    for term in terms:
         name = term.lstrip("+-~?").lower()
+        if name == "all":
+            break  # evaluation always stops here: later terms never run
         mechanism = name.split(":")[0].split("/")[0].split("=")[0]
+        if mechanism == "redirect" and has_all:
+            continue  # ignored because the record contains "all"
         if mechanism in ("include", "a", "mx", "ptr", "exists", "redirect"):
             lookup_terms.append(term)
     return lookup_terms
