@@ -33,6 +33,9 @@ CATEGORIES = [
     "DNS error",
 ]
 
+class SPFPermError(Exception):
+    """An SPF record that receivers cannot evaluate (RFC 7208 "permerror")."""
+
 def normalize_domain(line: str) -> str:
     d = line.strip().lower()
     for prefix in ("https://", "http://"):
@@ -105,6 +108,9 @@ def get_spf_record(domain: str, resolver: dns.resolver.Resolver) -> Optional[str
         return None
     texts = [b"".join(r.strings).decode("utf-8", "replace") for r in answer]
     spf = [t for t in texts if t.strip().lower().startswith("v=spf1")]
+    if len(spf) > 1:
+        # RFC 7208 section 4.5: several SPF records on one name = permerror.
+        raise SPFPermError(f"multiple SPF records at {domain}")
     return spf[0] if spf else None
 
 def dns_lookup_terms(spf: str) -> List[str]:
@@ -158,6 +164,8 @@ def spf_summary(domain: str, resolver: dns.resolver.Resolver) -> dict:
             lookups = count_spf_lookups(domain, resolver)
             status = "permerror (>10)" if lookups > 10 else "ok"
             return {"spf_lookups": lookups, "spf_status": status}
+        except SPFPermError as e:
+            return {"spf_lookups": "", "spf_status": f"permerror ({e})"}
         except dns.resolver.LifetimeTimeout as e:
             if attempt == 1:  # second timeout in a row: give up
                 return {"spf_lookups": "", "spf_status": f"DNS error ({type(e).__name__})"}
@@ -209,12 +217,14 @@ def main():
     # Still valid, but one new include away from the limit of 10.
     spf_near_limit = sum(1 for r in results if r["spf_status"] == "ok" and r["spf_lookups"] >= 8)
     spf_permerror = sum(1 for r in results if r["spf_status"] == "permerror (>10)")
+    spf_multiple = sum(1 for r in results if r["spf_status"].startswith("permerror (multiple"))
     no_spf = sum(1 for r in results if r["spf_status"] == "no SPF")
     spf_errors = sum(1 for r in results if r["spf_status"].startswith("DNS error"))
     print("\n===== SPF =====")
     print(f"ok (<= 10 lookups)     {spf_ok:>4}")
     print(f"  near limit (8-10)    {spf_near_limit:>4}")
     print(f"permerror (> 10)       {spf_permerror:>4}")
+    print(f"permerror (multiple)   {spf_multiple:>4}")
     print(f"no SPF                 {no_spf:>4}")
     print(f"DNS error              {spf_errors:>4}")
     print(f"\nDetails: {OUTPUT_FILE}")
