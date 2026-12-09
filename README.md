@@ -13,8 +13,9 @@ It sorts each domain into one of these categories:
 | `invalid` | Malformed record, or several records published (DMARC is then ignored) |
 | `DNS error` | Timeout or DNS server error |
 
-It also flags two common weak spots:
+It also flags three common weak spots:
 - a DMARC record **without a reporting address** (no `rua`): the owner cannot see who is sending emails on their behalf;
+- a reporting address **without the `mailto:` prefix** (`rua=dmarc@example.com` instead of `rua=mailto:dmarc@example.com`): most receivers ignore it, so no reports either;
 - a DMARC policy **only partially enforced** (`pct` < 100).
 
 ## Why it matters
@@ -35,6 +36,7 @@ For each domain, the tool also reads the SPF record and counts the DNS lookups i
 |---|---|
 | `ok` | 10 lookups or fewer |
 | `permerror (>10)` | Limit exceeded: the SPF record is broken |
+| `permerror (multiple …)` | Several SPF records on the same domain: receivers cannot pick one, so SPF fails (RFC 7208 §4.5) |
 | `no SPF` | No SPF record |
 | `DNS error (…)` | DNS error, with its type (on a timeout, the tool retries once) |
 
@@ -89,12 +91,14 @@ p=quarantine      0  (0 %)
 p=reject          1  (33 %)
 
 DMARC without reports (no rua): 0
+DMARC rua without mailto (ignored): 0
 DMARC partially enforced (pct < 100): 0
 
 ===== SPF =====
 ok (<= 10 lookups)        2
   near limit (8-10)       1
 permerror (> 10)          1
+permerror (multiple)      0
 no SPF                    0
 DNS error                 0
 
