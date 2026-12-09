@@ -54,6 +54,22 @@ def parse_tags(record: str) -> dict:
             tags[key.strip().lower()] = value.strip()
     return tags
 
+def rua_problem(rua: str) -> str:
+    """Return what is wrong with the rua tag of a DMARC record, or "".
+
+    rua is where receivers send their daily aggregate reports.
+    RFC 7489 section 6.3: it is a comma-separated list of URIs, so each
+    address needs the "mailto:" prefix. Without it, most receivers
+    ignore the tag and send no reports at all.
+    """
+    if not rua:
+        return "no rua, nobody receives the aggregate reports"
+    for uri in rua.split(","):
+        uri = uri.strip()
+        if not uri.lower().startswith("mailto:"):
+            return f"rua '{uri}' lacks the mailto: prefix"
+    return ""
+
 def audit_domain(domain: str, resolver: dns.resolver.Resolver) -> dict:
     result = {
         "domain": domain,
@@ -212,6 +228,9 @@ def main():
     no_rua = sum(1 for r in results if r["p"] and not r["rua"])
     partial_pct = sum(1 for r in results if r["pct"] and r["pct"] != "100")
     print(f"\nDMARC without reports (no rua): {no_rua}")
+    # A rua without "mailto:" is ignored by most receivers: no reports either.
+    bad_rua = sum(1 for r in results if r["rua"] and rua_problem(r["rua"]))
+    print(f"DMARC rua without mailto (ignored): {bad_rua}")    
     print(f"DMARC partially enforced (pct < 100): {partial_pct}")
     spf_ok = sum(1 for r in results if r["spf_status"] == "ok")
     # Still valid, but one new include away from the limit of 10.
